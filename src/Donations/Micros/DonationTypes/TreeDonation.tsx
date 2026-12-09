@@ -15,6 +15,10 @@ import LeafIcon from "../../../../public/assets/icons/LeafIcon";
 import PlantPotIcon from "../../../../public/assets/icons/PlantPotIcon";
 import TreeIcon from "../../../../public/assets/icons/TreeIcon";
 import TwoLeafIcon from "../../../../public/assets/icons/TwoLeafIcon";
+import { useRouter } from "next/router";
+import { OptionsEntity } from "../../../Common/Types";
+
+const FALLBACK_QUANTITIES = [10, 20, 50, 150];
 
 interface Props {
   setopenCurrencyModal: Dispatch<SetStateAction<boolean>>;
@@ -23,23 +27,11 @@ interface Props {
 function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
   const { t, i18n } = useTranslation(["common", "country"]);
 
-  const treeSelectionOptions = [
-    {
-      quantity: 10,
-      iconFile: <LeafIcon />,
-    },
-    {
-      quantity: 20,
-      iconFile: <TwoLeafIcon />,
-    },
-    {
-      quantity: 50,
-      iconFile: <PlantPotIcon />,
-    },
-    {
-      quantity: 150,
-      iconFile: <TreeIcon />,
-    },
+  const optionIcons = [
+    <LeafIcon key="leaf" />,
+    <TwoLeafIcon key="two-leaf" />,
+    <PlantPotIcon key="plant-pot" />,
+    <TreeIcon key="tree" />,
   ];
 
   const {
@@ -51,7 +43,31 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
     giftDetails,
     isPlanetCashActive,
     isSupportedDonation,
+    frequency,
+    retainQuantityValue,
   } = React.useContext(QueryParamContext);
+
+  const router = useRouter();
+
+  const frequencySetup = paymentSetup?.frequencies?.[frequency];
+
+  // The project's own plans come from the API; the fixed list is only a fallback for a project that has none.
+  const apiOptions = (frequencySetup?.options ?? []).filter(
+    (option): option is OptionsEntity & { quantity: number } =>
+      typeof option.quantity === "number" && option.quantity > 0,
+  );
+  const treeSelectionOptions = (
+    apiOptions.length > 0
+      ? apiOptions.map((option) => option.quantity)
+      : FALLBACK_QUANTITIES
+  ).map((optionQuantity, index) => ({
+    quantity: optionQuantity,
+    iconFile: optionIcons[Math.min(index, optionIcons.length - 1)],
+  }));
+  const presetQuantities = treeSelectionOptions.map(
+    (option) => option.quantity,
+  );
+  const minQuantity = Math.max(1, frequencySetup?.minQuantity ?? 1);
 
   const [customTreeInputValue, setCustomTreeInputValue] = React.useState("");
 
@@ -59,9 +75,8 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
 
   const setCustomTreeValue = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target) {
-      if (e.target.value === "" || Number(e.target.value) < 1) {
-        // if input is '', default 1
-        setquantity(1);
+      if (e.target.value === "" || Number(e.target.value) < minQuantity) {
+        setquantity(minQuantity);
       } else if (e.target.value.toString().length <= 12) {
         setquantity(Number(e.target.value));
       }
@@ -69,7 +84,27 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
   };
 
   React.useEffect(() => {
-    if (![10, 20, 50, 150].includes(quantity)) {
+    if (!paymentSetup) return;
+    const defaultOption = apiOptions.find((option) => option.isDefault);
+    const newQuantity = retainQuantityValue
+      ? quantity
+      : router.query.units && Number(router.query.units) > 0
+        ? Number(router.query.units)
+        : defaultOption
+          ? defaultOption.quantity
+          : quantity;
+    setquantity(newQuantity);
+    if (presetQuantities.includes(newQuantity)) {
+      setisCustomDonation(false);
+      setCustomTreeInputValue("");
+    } else {
+      setisCustomDonation(true);
+      setCustomTreeInputValue(newQuantity.toString());
+    }
+  }, [paymentSetup, frequency]);
+
+  React.useEffect(() => {
+    if (!presetQuantities.includes(quantity)) {
       setisCustomDonation(true);
       setCustomTreeInputValue(quantity.toString());
     }
@@ -171,7 +206,7 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
               {getFormattedCurrency(
                 i18n.language,
                 "",
-                Number(paymentSetup.unitCost)
+                Number(paymentSetup.unitCost),
               )}{" "}
             </button>
             {t(`perUnit.${paymentSetup.unitType}`)}
