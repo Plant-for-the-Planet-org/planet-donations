@@ -31,6 +31,10 @@ const OPTION_ICONS = [
 const getIconForPosition = (index: number) =>
   OPTION_ICONS[Math.min(index, OPTION_ICONS.length - 1)];
 
+// The custom box shows 0 trees as empty, not "0".
+const toCustomInputValue = (quantity: number) =>
+  quantity > 0 ? quantity.toString() : "";
+
 // The "custom" project plan has no quantity, so it never becomes a tile.
 const isPositiveNumber = (value: number | null): value is number =>
   typeof value === "number" && value > 0;
@@ -88,26 +92,22 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
   const defaultPlanQuantity = projectPlans.find(
     (plan) => plan.isDefault && isPositiveNumber(plan.quantity),
   )?.quantity;
-  const minQuantity = Math.max(1, frequencySetup?.minQuantity ?? 1);
 
   const [customTreeInputValue, setCustomTreeInputValue] = React.useState("");
 
   const [isCustomDonation, setisCustomDonation] = React.useState(false);
 
+  // An empty box means 0 trees; DonationsForm enforces the minimum. Do not add a floor here: the [quantity] effect would write it into the box mid-typing.
   const setCustomTreeValue = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target) {
-      if (e.target.value === "" || Number(e.target.value) < minQuantity) {
-        setquantity(minQuantity);
-      } else if (e.target.value.toString().length <= 12) {
-        setquantity(Number(e.target.value));
-      }
+    if (e.target.value.length <= 12) {
+      setquantity(Number(e.target.value));
     }
   };
 
   const syncPickerQuantity = (newQuantity: number) => {
     const isPreset = presetQuantities.includes(newQuantity);
     setisCustomDonation(!isPreset);
-    setCustomTreeInputValue(isPreset ? "" : newQuantity.toString());
+    setCustomTreeInputValue(isPreset ? "" : toCustomInputValue(newQuantity));
   };
 
   React.useEffect(() => {
@@ -125,7 +125,7 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
   React.useEffect(() => {
     if (!presetQuantities.includes(quantity)) {
       setisCustomDonation(true);
-      setCustomTreeInputValue(quantity.toString());
+      setCustomTreeInputValue(toCustomInputValue(quantity));
     }
   }, [quantity]);
 
@@ -177,8 +177,10 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
             <input
               className={"custom-tree-input"}
               onInput={(e: ChangeEvent<HTMLInputElement>) => {
-                // replaces any character other than number to blank
-                e.target.value = e.target.value.replace(/[^0-9]/g, "");
+                // Digits only, with no leading zeros, so 0 cannot be entered
+                e.target.value = e.target.value
+                  .replace(/[^0-9]/g, "")
+                  .replace(/^0+/, "");
                 //  if length of input more than 12, display only 12 digits
                 if (e.target.value.toString().length >= 12) {
                   e.target.value = e.target.value.toString().slice(0, 12);
