@@ -16,9 +16,43 @@ import PlantPotIcon from "../../../../public/assets/icons/PlantPotIcon";
 import TreeIcon from "../../../../public/assets/icons/TreeIcon";
 import TwoLeafIcon from "../../../../public/assets/icons/TwoLeafIcon";
 import { useRouter } from "next/router";
-import { OptionsEntity } from "../../../Common/Types";
 
+// Only used for a project that has no project plans of its own. This is currently most projects
 const FALLBACK_QUANTITIES = [10, 20, 50, 150];
+
+// The API sends no icon, so tiles get one by position. The backend sorts plans by quantity, so icons grow with the number of trees.
+const OPTION_ICONS = [
+  <LeafIcon key="leaf" />,
+  <TwoLeafIcon key="two-leaf" />,
+  <PlantPotIcon key="plant-pot" />,
+  <TreeIcon key="tree" />,
+];
+
+const getIconForPosition = (index: number) =>
+  OPTION_ICONS[Math.min(index, OPTION_ICONS.length - 1)];
+
+// The "custom" project plan has no quantity, so it never becomes a tile.
+const isPositiveNumber = (value: number | null): value is number =>
+  typeof value === "number" && value > 0;
+
+interface StartQuantityInput {
+  keepCurrent: boolean;
+  currentQuantity: number;
+  quantityFromUrl: number;
+  defaultPlanQuantity?: number | null;
+}
+
+function getStartQuantity({
+  keepCurrent,
+  currentQuantity,
+  quantityFromUrl,
+  defaultPlanQuantity,
+}: StartQuantityInput): number {
+  if (keepCurrent) return currentQuantity;
+  if (quantityFromUrl > 0) return quantityFromUrl;
+  if (defaultPlanQuantity) return defaultPlanQuantity;
+  return currentQuantity;
+}
 
 interface Props {
   setopenCurrencyModal: Dispatch<SetStateAction<boolean>>;
@@ -26,13 +60,6 @@ interface Props {
 
 function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
   const { t, i18n } = useTranslation(["common", "country"]);
-
-  const optionIcons = [
-    <LeafIcon key="leaf" />,
-    <TwoLeafIcon key="two-leaf" />,
-    <PlantPotIcon key="plant-pot" />,
-    <TreeIcon key="tree" />,
-  ];
 
   const {
     isGift,
@@ -50,23 +77,17 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
   const router = useRouter();
 
   const frequencySetup = paymentSetup?.frequencies?.[frequency];
-
-  // The project's own plans come from the API; the fixed list is only a fallback for a project that has none.
-  const apiOptions = (frequencySetup?.options ?? []).filter(
-    (option): option is OptionsEntity & { quantity: number } =>
-      typeof option.quantity === "number" && option.quantity > 0,
-  );
-  const treeSelectionOptions = (
-    apiOptions.length > 0
-      ? apiOptions.map((option) => option.quantity)
-      : FALLBACK_QUANTITIES
-  ).map((optionQuantity, index) => ({
-    quantity: optionQuantity,
-    iconFile: optionIcons[Math.min(index, optionIcons.length - 1)],
-  }));
-  const presetQuantities = treeSelectionOptions.map(
-    (option) => option.quantity,
-  );
+  const projectPlans = frequencySetup?.options ?? [];
+  const projectPlanQuantities = projectPlans
+    .map((plan) => plan.quantity)
+    .filter(isPositiveNumber);
+  const presetQuantities =
+    projectPlanQuantities.length > 0
+      ? projectPlanQuantities
+      : FALLBACK_QUANTITIES;
+  const defaultPlanQuantity = projectPlans.find(
+    (plan) => plan.isDefault && isPositiveNumber(plan.quantity),
+  )?.quantity;
   const minQuantity = Math.max(1, frequencySetup?.minQuantity ?? 1);
 
   const [customTreeInputValue, setCustomTreeInputValue] = React.useState("");
@@ -83,24 +104,22 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
     }
   };
 
+  const syncPickerQuantity = (newQuantity: number) => {
+    const isPreset = presetQuantities.includes(newQuantity);
+    setisCustomDonation(!isPreset);
+    setCustomTreeInputValue(isPreset ? "" : newQuantity.toString());
+  };
+
   React.useEffect(() => {
     if (!paymentSetup) return;
-    const defaultOption = apiOptions.find((option) => option.isDefault);
-    const newQuantity = retainQuantityValue
-      ? quantity
-      : router.query.units && Number(router.query.units) > 0
-        ? Number(router.query.units)
-        : defaultOption
-          ? defaultOption.quantity
-          : quantity;
-    setquantity(newQuantity);
-    if (presetQuantities.includes(newQuantity)) {
-      setisCustomDonation(false);
-      setCustomTreeInputValue("");
-    } else {
-      setisCustomDonation(true);
-      setCustomTreeInputValue(newQuantity.toString());
-    }
+    const startQuantity = getStartQuantity({
+      keepCurrent: retainQuantityValue,
+      currentQuantity: quantity,
+      quantityFromUrl: Number(router.query.units) || 0,
+      defaultPlanQuantity,
+    });
+    setquantity(startQuantity);
+    syncPickerQuantity(startQuantity);
   }, [paymentSetup, frequency]);
 
   React.useEffect(() => {
@@ -118,26 +137,26 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
       }`}
     >
       <div className="tree-selection-options-container">
-        {treeSelectionOptions.map((option, key) => {
+        {presetQuantities.map((optionQuantity, index) => {
           return (
             <div
               onClick={() => {
-                setquantity(option.quantity);
+                setquantity(optionQuantity);
                 setisCustomDonation(false);
                 setCustomTreeInputValue("");
               }}
-              key={key}
+              key={index}
               className={`tree-selection-option mt-20 ${
-                option.quantity === quantity && !isCustomDonation
+                optionQuantity === quantity && !isCustomDonation
                   ? "tree-selection-option-selected"
                   : ""
               }`}
             >
-              {option.iconFile}
+              {getIconForPosition(index)}
               <div className="tree-selection-option-text">
-                <p>{option.quantity}</p>
+                <p>{optionQuantity}</p>
                 <span>
-                  {t(paymentSetup.unitType, { count: option.quantity })}
+                  {t(paymentSetup.unitType, { count: optionQuantity })}
                 </span>
               </div>
             </div>
