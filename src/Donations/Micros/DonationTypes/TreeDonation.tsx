@@ -110,8 +110,16 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
     setCustomTreeInputValue(isPreset ? "" : toCustomInputValue(newQuantity));
   };
 
+  const initializedProjectId = React.useRef<string | null>(null);
+
   React.useEffect(() => {
     if (!paymentSetup) return;
+    // Choose the start quantity once per project. A later change of country or frequency keeps the donor's pick; if it is no longer a tile, it moves to the custom box.
+    if (initializedProjectId.current === paymentSetup.id) {
+      if (!presetQuantities.includes(quantity)) syncPickerQuantity(quantity);
+      return;
+    }
+    initializedProjectId.current = paymentSetup.id;
     const startQuantity = getStartQuantity({
       keepCurrent: retainQuantityValue,
       currentQuantity: quantity,
