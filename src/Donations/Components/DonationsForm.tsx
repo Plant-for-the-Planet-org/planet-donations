@@ -279,12 +279,10 @@ function DonationsForm(): ReactElement {
     return paymentSetup.unitCost * quantity;
   }, [isSupportedDonation, getDonationBreakdown, paymentSetup, quantity]);
 
-  // The tree picker lets donors type fewer trees than the project's minimum, so the pay buttons are hidden here instead.
-  const minQuantity =
-    projectDetails?.purpose === "trees"
-      ? (paymentSetup?.frequencies?.[frequency]?.minQuantity ?? 1)
-      : 1;
-  const isBelowMinQuantity = quantity < minQuantity;
+  // The tree picker lets donors type fewer trees than the project's minimum, so the pay buttons are hidden here instead. Other purposes store amounts as fractions of a unit, so this check is for trees only.
+  const minQuantity = paymentSetup?.frequencies?.[frequency]?.minQuantity ?? 1;
+  const isBelowMinQuantity =
+    projectDetails?.purpose === "trees" && quantity < minQuantity;
 
   let paymentLabel = "";
 
