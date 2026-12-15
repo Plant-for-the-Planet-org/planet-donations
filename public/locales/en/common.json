@@ -66,6 +66,8 @@
   "taxDeductionNotAvailableForProject": "Tax deduction is not yet available for this project",
   "inTimeOfTaxReturns": "in time for tax returns.",
   "minDonate": "Minimum donation amount is",
+  "minTreeQuantity_one": "Minimum donation is {{count}} tree",
+  "minTreeQuantity_other": "Minimum donation is {{count}} trees",
   "cardNumber": "Card Number",
   "expDate": "Exp. Date (MM/YY)",
   "donate": "Donate",

@@ -15,6 +15,48 @@ import LeafIcon from "../../../../public/assets/icons/LeafIcon";
 import PlantPotIcon from "../../../../public/assets/icons/PlantPotIcon";
 import TreeIcon from "../../../../public/assets/icons/TreeIcon";
 import TwoLeafIcon from "../../../../public/assets/icons/TwoLeafIcon";
+import { useRouter } from "next/router";
+
+// Only used for a project that has no project plans of its own. This is currently most projects
+const FALLBACK_QUANTITIES = [10, 20, 50, 150];
+
+// The API sends no icon, so tiles get one by position. The backend sorts plans by quantity, so icons grow with the number of trees.
+const OPTION_ICONS = [
+  <LeafIcon key="leaf" />,
+  <TwoLeafIcon key="two-leaf" />,
+  <PlantPotIcon key="plant-pot" />,
+  <TreeIcon key="tree" />,
+];
+
+const getIconForPosition = (index: number) =>
+  OPTION_ICONS[Math.min(index, OPTION_ICONS.length - 1)];
+
+// The custom box shows 0 trees as empty, not "0".
+const toCustomInputValue = (quantity: number) =>
+  quantity > 0 ? quantity.toString() : "";
+
+// The "custom" project plan has no quantity, so it never becomes a tile.
+const isPositiveNumber = (value: number | null): value is number =>
+  typeof value === "number" && value > 0;
+
+interface StartQuantityInput {
+  keepCurrent: boolean;
+  currentQuantity: number;
+  quantityFromUrl: number;
+  defaultPlanQuantity?: number | null;
+}
+
+function getStartQuantity({
+  keepCurrent,
+  currentQuantity,
+  quantityFromUrl,
+  defaultPlanQuantity,
+}: StartQuantityInput): number {
+  if (keepCurrent) return currentQuantity;
+  if (quantityFromUrl > 0) return quantityFromUrl;
+  if (defaultPlanQuantity) return defaultPlanQuantity;
+  return currentQuantity;
+}
 
 interface Props {
   setopenCurrencyModal: Dispatch<SetStateAction<boolean>>;
@@ -22,25 +64,6 @@ interface Props {
 
 function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
   const { t, i18n } = useTranslation(["common", "country"]);
-
-  const treeSelectionOptions = [
-    {
-      quantity: 10,
-      iconFile: <LeafIcon />,
-    },
-    {
-      quantity: 20,
-      iconFile: <TwoLeafIcon />,
-    },
-    {
-      quantity: 50,
-      iconFile: <PlantPotIcon />,
-    },
-    {
-      quantity: 150,
-      iconFile: <TreeIcon />,
-    },
-  ];
 
   const {
     isGift,
@@ -51,29 +74,56 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
     giftDetails,
     isPlanetCashActive,
     isSupportedDonation,
+    frequency,
+    retainQuantityValue,
   } = React.useContext(QueryParamContext);
 
-  const [customTreeInputValue, setCustomTreeInputValue] = React.useState("");
+  const router = useRouter();
+
+  const frequencySetup = paymentSetup?.frequencies?.[frequency];
+  const projectPlans = frequencySetup?.options ?? [];
+  const projectPlanQuantities = projectPlans
+    .map((plan) => plan.quantity)
+    .filter(isPositiveNumber);
+  const presetQuantities =
+    projectPlanQuantities.length > 0
+      ? projectPlanQuantities
+      : FALLBACK_QUANTITIES;
+  const defaultPlanQuantity = projectPlans.find(
+    (plan) => plan.isDefault && isPositiveNumber(plan.quantity),
+  )?.quantity;
 
   const [isCustomDonation, setisCustomDonation] = React.useState(false);
 
+  // The display comes from quantity, so the box always shows what payment uses. A quantity that is not a preset can only be shown in the custom field.
+  const showCustom = isCustomDonation || !presetQuantities.includes(quantity);
+  const customInputValue = showCustom ? toCustomInputValue(quantity) : "";
+
+  // An empty box means 0 trees; DonationsForm shows the tree minimum. Do not add a floor here: the box shows quantity, so a floor would rewrite what the donor types.
   const setCustomTreeValue = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target) {
-      if (e.target.value === "" || Number(e.target.value) < 1) {
-        // if input is '', default 1
-        setquantity(1);
-      } else if (e.target.value.toString().length <= 12) {
-        setquantity(Number(e.target.value));
-      }
+    if (e.target.value.length <= 12) {
+      // The field can show as custom only because the quantity is not a preset, so set the flag here too; otherwise typing a preset number would select that preset.
+      setisCustomDonation(true);
+      setquantity(Number(e.target.value));
     }
   };
 
+  const initializedProjectId = React.useRef<string | null>(null);
+
   React.useEffect(() => {
-    if (![10, 20, 50, 150].includes(quantity)) {
-      setisCustomDonation(true);
-      setCustomTreeInputValue(quantity.toString());
-    }
-  }, [quantity]);
+    // Choose the start quantity once per project. A later change of country or frequency keeps the donor's pick.
+    if (!paymentSetup || initializedProjectId.current === paymentSetup.id)
+      return;
+    initializedProjectId.current = paymentSetup.id;
+    const startQuantity = getStartQuantity({
+      keepCurrent: retainQuantityValue,
+      currentQuantity: quantity,
+      quantityFromUrl: Number(router.query.units) || 0,
+      defaultPlanQuantity,
+    });
+    setquantity(startQuantity);
+    setisCustomDonation(false);
+  }, [paymentSetup]);
 
   const customInputRef = React.useRef<HTMLInputElement>(null);
   return paymentSetup !== null ? (
@@ -83,26 +133,25 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
       }`}
     >
       <div className="tree-selection-options-container">
-        {treeSelectionOptions.map((option, key) => {
+        {presetQuantities.map((optionQuantity, index) => {
           return (
             <div
               onClick={() => {
-                setquantity(option.quantity);
+                setquantity(optionQuantity);
                 setisCustomDonation(false);
-                setCustomTreeInputValue("");
               }}
-              key={key}
+              key={index}
               className={`tree-selection-option mt-20 ${
-                option.quantity === quantity && !isCustomDonation
+                optionQuantity === quantity && !showCustom
                   ? "tree-selection-option-selected"
                   : ""
               }`}
             >
-              {option.iconFile}
+              {getIconForPosition(index)}
               <div className="tree-selection-option-text">
-                <p>{option.quantity}</p>
+                <p>{optionQuantity}</p>
                 <span>
-                  {t(paymentSetup.unitType, { count: option.quantity })}
+                  {t(paymentSetup.unitType, { count: optionQuantity })}
                 </span>
               </div>
             </div>
@@ -111,10 +160,14 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
 
         <div
           className={`tree-selection-option mt-20 custom-selection ${
-            isCustomDonation ? "tree-selection-option-selected" : ""
+            showCustom ? "tree-selection-option-selected" : ""
           }`}
           onClick={() => {
-            setisCustomDonation(true);
+            // The input sits inside this tile, so only reset when switching from a preset.
+            if (!showCustom) {
+              setisCustomDonation(true);
+              setquantity(0);
+            }
             customInputRef?.current?.focus();
           }}
         >
@@ -123,26 +176,25 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
             <input
               className={"custom-tree-input"}
               onInput={(e: ChangeEvent<HTMLInputElement>) => {
-                // replaces any character other than number to blank
-                e.target.value = e.target.value.replace(/[^0-9]/g, "");
+                // Digits only, with no leading zeros, so 0 cannot be entered
+                e.target.value = e.target.value
+                  .replace(/[^0-9]/g, "")
+                  .replace(/^0+/, "");
                 //  if length of input more than 12, display only 12 digits
                 if (e.target.value.toString().length >= 12) {
                   e.target.value = e.target.value.toString().slice(0, 12);
                 }
               }}
-              value={customTreeInputValue}
+              value={customInputValue}
               type="text"
               inputMode="numeric"
               pattern="\d*"
-              onChange={(e) => {
-                setCustomTreeValue(e);
-                setCustomTreeInputValue(e.target.value);
-              }}
+              onChange={setCustomTreeValue}
               ref={customInputRef}
             />
             <span>
               {t(paymentSetup.unitType, {
-                count: parseInt(customTreeInputValue),
+                count: showCustom ? quantity : 0,
               })}
             </span>
           </div>
@@ -171,7 +223,7 @@ function TreeDonation({ setopenCurrencyModal }: Props): ReactElement {
               {getFormattedCurrency(
                 i18n.language,
                 "",
-                Number(paymentSetup.unitCost)
+                Number(paymentSetup.unitCost),
               )}{" "}
             </button>
             {t(`perUnit.${paymentSetup.unitType}`)}
