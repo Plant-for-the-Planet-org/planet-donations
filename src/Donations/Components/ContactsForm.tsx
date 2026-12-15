@@ -67,6 +67,7 @@ function ContactsForm(): ReactElement {
     setWelcomePackageLanguage,
     isSupportedDonation,
     getDonationBreakdown,
+    setRetainQuantityValue,
   } = React.useContext(QueryParamContext);
 
   const { isAuthenticated } = useAuth0();
@@ -248,6 +249,8 @@ function ContactsForm(): ReactElement {
                 undefined,
                 { shallow: true },
               );
+              // A failed donation's retry reloads the payment data, which clears this flag; going back must still keep the quantity.
+              setRetainQuantityValue(true);
             }}
             style={{ marginRight: "12px" }}
           >

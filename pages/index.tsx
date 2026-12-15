@@ -329,7 +329,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   if (context.query.context) {
     try {
       const requestParams = {
-        url: `/app/donations/${context.query.context}`,
+        url: `/app/donations/${encodeURIComponent(String(context.query.context))}`,
         setShowErrorCard,
         tenant,
         locale,
@@ -492,7 +492,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
       // Set gift details if there is s (support link) in the query params for an eligible project
       try {
         const requestParams = {
-          url: `/app/profiles/${context.query.s}`,
+          url: `/app/profiles/${encodeURIComponent(context.query.s)}`,
           setShowErrorCard,
           tenant,
           locale,
