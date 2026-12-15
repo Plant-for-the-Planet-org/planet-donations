@@ -8,7 +8,7 @@
 
 const QUERY_SEPARATOR = /[&?#]/;
 const VALID_IDENTIFIER = /^[A-Za-z0-9_-]+$/;
-const TRAILING_PUNCTUATION = /[.,)"'-]+$/;
+const TRAILING_PUNCTUATION = ".,)\"'-";
 
 /**
  * Splits a query string that ended up inside the `to` value.
@@ -28,7 +28,12 @@ export function parseProjectParam(
 
 /** Removes punctuation picked up when a link is copied out of prose, e.g. `yucatan.` */
 export function trimProjectIdentifier(value: string): string {
-  return value.replace(TRAILING_PUNCTUATION, "");
+  // A loop instead of a regex: a `+$` regex is quadratic on long runs of punctuation, and this runs on raw input in the middleware.
+  let end = value.length;
+  while (end > 0 && TRAILING_PUNCTUATION.includes(value[end - 1])) {
+    end--;
+  }
+  return value.slice(0, end);
 }
 
 /** True for a value that could be a project slug or guid. Rejects URLs and probe strings. */
