@@ -68,7 +68,7 @@
   "minDonate": "Minimum donation amount is",
   "minTreeQuantity_one": "Minimum donation is {{count}} tree.",
   "minTreeQuantity_other": "Minimum donation is {{count}} trees.",
-  "minTreeQuantityPlanetCashHint": "PlanetCash has no minimum. Turn it on above.",
+  "minTreeQuantityPlanetCashHint": "PlanetCash has no minimum.",
   "cardNumber": "Card Number",
   "expDate": "Exp. Date (MM/YY)",
   "donate": "Donate",
