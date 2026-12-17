@@ -280,9 +280,18 @@ function DonationsForm(): ReactElement {
   }, [isSupportedDonation, getDonationBreakdown, paymentSetup, quantity]);
 
   // The tree picker lets donors type fewer trees than the project's minimum, so the pay buttons are hidden here instead. Other purposes store amounts as fractions of a unit, so this check is for trees only.
-  const minQuantity = paymentSetup?.frequencies?.[frequency]?.minQuantity ?? 1;
+  // PlanetCash fees are paid when the wallet is topped up, so the project's minimum does not apply; 1 tree still blocks an empty field.
+  const minQuantity = isPlanetCashActive
+    ? 1
+    : (paymentSetup?.frequencies?.[frequency]?.minQuantity ?? 1);
   const isBelowMinQuantity =
     projectDetails?.purpose === "trees" && quantity < minQuantity;
+  // PlanetCash only pays one-time donations, and the selector only shows for logged in donors with a PlanetCash account.
+  const canSkipMinWithPlanetCash =
+    canPayWithPlanetCash &&
+    !!profile?.planetCash &&
+    frequency === "once" &&
+    quantity > 0;
 
   let paymentLabel = "";
 
@@ -495,6 +504,12 @@ function DonationsForm(): ReactElement {
             {isBelowMinQuantity ? (
               <p className={"text-danger mt-20 text-center"}>
                 {t("minTreeQuantity", { count: minQuantity })}
+                {canSkipMinWithPlanetCash && (
+                  <>
+                    <br />
+                    {t("minTreeQuantityPlanetCashHint")}
+                  </>
+                )}
               </p>
             ) : !isPlanetCashActive ? (
               paymentSetup && paymentSetup?.unitCost && projectDetails ? (
