@@ -15,7 +15,6 @@ import MuiTheme from "styles/muiTheme";
 import { appWithTranslation } from "next-i18next";
 import QueryParamProvider from "../src/Layout/QueryParamContext";
 import { Auth0Provider } from "@auth0/auth0-react";
-import { useRouter } from "next/router";
 import React from "react";
 import { browserNotCompatible } from "../src/Utils/browsercheck";
 import BrowserNotSupported from "./../src/Common/ContentLoaders/BrowserNotSupported";
@@ -34,21 +33,6 @@ function MyApp({
   pageProps,
   emotionCache = clientSideEmotionCache,
 }: MyAppProps) {
-  const router = useRouter();
-
-  if (
-    process.env.NEXT_PUBLIC_VERCEL_ENV !== "production" &&
-    process.env.VERCEL_URL &&
-    typeof window !== "undefined"
-  ) {
-    if (
-      process.env.VERCEL_URL !== window.location.hostname &&
-      process.env.DISABLE_VERCEL_REDIRECT !== "true"
-    ) {
-      router.replace(`https://${process.env.VERCEL_URL}`);
-    }
-  }
-
   const [browserIncompatible, setBrowserIncompatible] = React.useState(false);
   React.useEffect(() => {
     setBrowserIncompatible(browserNotCompatible());
@@ -64,7 +48,9 @@ function MyApp({
         <Auth0Provider
           domain={process.env.AUTH0_CUSTOM_DOMAIN}
           clientId={process.env.AUTH0_CLIENT_ID}
-          redirectUri={process.env.APP_URL}
+          redirectUri={
+            typeof window !== "undefined" ? window.location.origin : ""
+          }
           cacheLocation={"localstorage"}
           audience={"urn:plant-for-the-planet"}
           useRefreshTokens={true}

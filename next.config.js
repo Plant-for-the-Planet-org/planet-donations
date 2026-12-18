@@ -42,15 +42,12 @@ const scheme =
     ? process.env.SCHEME
     : "https";
 
-let APPUrl;
-if (
-  process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" &&
-  process.env.DISABLE_VERCEL_REDIRECT !== "true"
-) {
-  APPUrl = `${scheme}://${process.env.VERCEL_URL}`;
-} else {
-  APPUrl = process.env.APP_URL;
-}
+// Only used for absolute URLs rendered on the server (page meta tags). Auth uses the current origin.
+const APPUrl =
+  process.env.APP_URL ||
+  (process.env.VERCEL_URL
+    ? `${scheme}://${process.env.VERCEL_URL}`
+    : undefined);
 
 const hasAssetPrefix =
   process.env.ASSET_PREFIX !== "" && process.env.ASSET_PREFIX !== undefined;
@@ -75,7 +72,6 @@ const nextConfig = {
     TRACKING_KEY: process.env.TRACKING_KEY,
     ENABLE_GOOGLE_PAY: process.env.ENABLE_GOOGLE_PAY,
     ENABLE_APPLE_PAY: process.env.ENABLE_APPLE_PAY,
-    DISABLE_VERCEL_REDIRECT: process.env.DISABLE_VERCEL_REDIRECT,
   },
   trailingSlash: false,
   reactStrictMode: true,
