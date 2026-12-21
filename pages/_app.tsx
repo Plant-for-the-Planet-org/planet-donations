@@ -48,6 +48,7 @@ function MyApp({
         <Auth0Provider
           domain={process.env.AUTH0_CUSTOM_DOMAIN}
           clientId={process.env.AUTH0_CLIENT_ID}
+          // Safety net: loginWithRedirect does not fall back to the current origin, and Auth0 rejects a login with no redirect_uri because our callback URLs use a wildcard. The "" on the server is replaced when the browser loads.
           redirectUri={
             typeof window !== "undefined" ? window.location.origin : ""
           }
