@@ -111,7 +111,7 @@ const LeftPanelInfo = ({
 
       {canShowDonationLink && (
         <a
-          href={`/${i18n.language}?context=${donationID}&tenant=${tenant}&country=${country}`}
+          href={`/${i18n.language}?context=${encodeURIComponent(donationID)}&tenant=${encodeURIComponent(tenant)}&country=${encodeURIComponent(country)}`}
           className={styles["donation-link"]}
           data-test-id="referenceDonation"
         >
