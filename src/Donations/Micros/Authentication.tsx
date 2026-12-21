@@ -145,7 +145,7 @@ function Authentication(): ReactElement {
     const redirectPath = `/${router.locale}${router.asPath}`;
     localStorage.setItem("redirectPath", redirectPath);
     loginWithRedirect({
-      redirectUri: `${process.env.APP_URL}/auth`,
+      redirectUri: `${window.location.origin}/auth`,
       ui_locales: i18n.language || "en",
     });
   };
@@ -153,7 +153,7 @@ function Authentication(): ReactElement {
   const logoutUser = () => {
     const redirectPath = `/${router.locale}${router.asPath}`;
     localStorage.setItem("redirectPath", redirectPath);
-    logout({ returnTo: `${process.env.APP_URL}/auth` });
+    logout({ returnTo: `${window.location.origin}/auth` });
   };
 
   React.useEffect(() => {
