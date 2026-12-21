@@ -194,7 +194,7 @@ Run all of it on the Vercel preview for Phases 3 and 4. For Phases 1, 2 and 5, r
 - [ ] `/?to=yucatan%26step=donate` is repaired to `/?to=yucatan&step=donate`.
 - [ ] `/?s=<id>` on a project that cannot take gifts redirects with `s` removed.
 - [ ] Unknown paths show the 404 page. `/auth` returns to the saved `redirectPath`.
-- [ ] On previews, the `VERCEL_URL` redirect in `_app.tsx` still works.
+- [ ] On staging and previews, login and logout return to the same domain.
 
 **Server rendering and translations**
 
