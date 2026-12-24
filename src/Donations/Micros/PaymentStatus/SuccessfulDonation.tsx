@@ -8,6 +8,7 @@ import ImageComponent from "./ImageComponent";
 import ThankyouMessage from "./ThankyouMessage";
 import { useRouter } from "next/router";
 import ReturnToButton from "./Components/ReturnToButton";
+import { DEFAULT_TENANT } from "src/Utils/defaultTenant";
 import { Donation } from "@planet-sdk/common/build/types/donation";
 import { ReactElement } from "react";
 
@@ -71,7 +72,7 @@ function SuccessfulDonation({
 
       {donationID && isMobile && router.query.step === "thankyou" && (
         <a
-          href={`${process.env.APP_URL}/?context=${donationID}&tenant=${tenant}&country=${country}&locale=${i18n.language}`}
+          href={`/${i18n.language}?context=${encodeURIComponent(donationID)}&tenant=${encodeURIComponent(tenant ?? DEFAULT_TENANT)}&country=${encodeURIComponent(country)}`}
           className="donations-transaction-details donation-transaction-phone-view"
           data-test-id="referenceDonation"
         >
